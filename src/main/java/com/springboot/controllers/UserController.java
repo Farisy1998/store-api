@@ -1,106 +1,65 @@
 package com.springboot.controllers;
 
-import com.springboot.dtos.ChangePasswordDto;
-import com.springboot.dtos.RegisterUserRequest;
-import com.springboot.dtos.UpdateUserRequest;
-import com.springboot.dtos.UserDto;
-import com.springboot.mappers.UserMapper;
-import com.springboot.repositories.UserRepository;
+import com.springboot.dtos.*;
+import com.springboot.exceptions.DuplicateUserFoundException;
+import com.springboot.services.UserService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 @RestController
 @AllArgsConstructor
 @RequestMapping("/users")
 public class UserController {
-    private final UserRepository userRepository;
-    private final UserMapper userMapper;
-
-    @GetMapping
-    public Iterable<UserDto> getAllUsers(
-            @RequestParam(required = false, defaultValue = "", name = "sort") String sortBy
-    ) {
-        if(!Set.of("name", "email").contains(sortBy))
-            sortBy = "name";
-
-        return userRepository
-                .findAll(Sort.by(sortBy))
-                .stream()
-                .map(userMapper::toDto)
-                .toList();
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<UserDto> getUser(@PathVariable(name = "id") Long id) {
-        var user = userRepository
-                .findById(id)
-                .orElse(null);
-
-        if(user == null)
-            return ResponseEntity
-                    .notFound()
-                    .build();
-
-        return ResponseEntity
-                .ok(userMapper.toDto(user));
-    }
+    private final UserService userService;
 
     @PostMapping
     public ResponseEntity<?> registerUser(
             @Valid @RequestBody RegisterUserRequest data,
             UriComponentsBuilder uriBuilder
     ) {
-        if(userRepository.existsByEmail(data.getEmail())) {
-            return ResponseEntity.badRequest().body(
-                    Map.of("email", "Email already registered")
-            );
-        }
-
-        var user = userMapper.toEntity(data);
-        userRepository.save(user);
+        var userDto = userService.createUser(data);
 
         uriBuilder
                 .path("/users/{id}")
-                .buildAndExpand(user.getId())
+                .buildAndExpand(userDto.getId())
                 .toUri();
-
         return ResponseEntity.created(uriBuilder.build().toUri())
-                .body(userMapper.toDto(user));
+                .body(userDto);
     }
+
+    @GetMapping
+    public ResponseEntity<Iterable<UserDto>> getAllUsers(
+            @RequestParam(required = false, defaultValue = "", name = "sort") String sortBy
+    ) {
+        var sortedUsers = userService.getAllUsersAndSortBy(sortBy);
+        return ResponseEntity.ok(sortedUsers);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<UserDto> getUser(@PathVariable(name = "id") Long id) {
+        var userDto = userService.getUser(id);
+        return ResponseEntity.ok(userDto);
+    }
+
 
     @PutMapping("/{id}")
     public ResponseEntity<UserDto> updateUser(
             @RequestBody UpdateUserRequest request,
             @PathVariable(name = "id") Long id
     ) {
-        var user = userRepository.findById(id).orElse(null);
-        if(user == null)
-            return ResponseEntity.notFound().build();
-
-        userMapper.update(request, user);
-        userRepository.save(user);
-
-        return ResponseEntity.ok(userMapper.toDto(user));
+        var userDto = userService.updateUser(id, request);
+        return ResponseEntity.ok(userDto);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
-        var user = userRepository.findById(id).orElse(null);
-        if(user == null)
-            return ResponseEntity.notFound().build();
-
-        userRepository.deleteById(id);
-
+        userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -109,15 +68,15 @@ public class UserController {
             @PathVariable Long id,
             @RequestBody ChangePasswordDto updateRequest
     ) {
-        var user = userRepository.findById(id).orElse(null);
-        if(user == null)
-            return ResponseEntity.notFound().build();
-
-        if(!user.getPassword().equals(updateRequest.getOldPassword()))
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-
-        user.setPassword(updateRequest.getNewPassword());
-        userRepository.save(user);
+        userService.updatePassword(id, updateRequest);
         return ResponseEntity.noContent().build();
+    }
+
+
+    @ExceptionHandler(DuplicateUserFoundException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicateUserFound() {
+        return ResponseEntity.status(HttpStatus.MULTI_STATUS).body(
+                Map.of("error", "User with this email already exists")
+        );
     }
 }

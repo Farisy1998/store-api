@@ -5,7 +5,6 @@ import com.springboot.dtos.UpdateUserRequest;
 import com.springboot.dtos.UserDto;
 import com.springboot.entities.User;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 @Mapper(componentModel = "spring")
