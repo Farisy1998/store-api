@@ -4,6 +4,7 @@ import com.springboot.dtos.ChangePasswordDto;
 import com.springboot.dtos.RegisterUserRequest;
 import com.springboot.dtos.UpdateUserRequest;
 import com.springboot.dtos.UserDto;
+import com.springboot.entities.Role;
 import com.springboot.exceptions.DuplicateUserFoundException;
 import com.springboot.mappers.UserMapper;
 import com.springboot.repositories.UserRepository;
@@ -30,6 +31,7 @@ public class UserService {
 
         var user = userMapper.toEntity(data);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setRole(Role.USER);
         userRepository.save(user);
 
         return userMapper.toDto(user);

@@ -32,7 +32,10 @@ public class JwtService {
                 .subject(user.getId().toString())
 
                 // set claims for the jwt payload
-                .claims(Map.of("email", user.getEmail(), "name", user.getName()))
+                .claims(Map.of(
+                        "email", user.getEmail(),
+                        "name", user.getName(),
+                        "role", user.getRole()))
 
                 // set date of creation of jwt
                 .issuedAt(new Date())
