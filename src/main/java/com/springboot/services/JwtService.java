@@ -9,33 +9,29 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
-import java.util.Map;
 
 @Service
 @AllArgsConstructor
 public class JwtService {
     private final JwtConfig jwtConfig;
 
-    public String generateAccessToken(UserDto user) {
+    public Jwt generateAccessToken(UserDto user) {
         return generateToken(user, jwtConfig.getAccessTokenExpiration());
     }
 
-    public String generateRefreshToken(UserDto user) {
-        int tokenExpiration = 604800; // 7 days
+    public Jwt generateRefreshToken(UserDto user) {
         return generateToken(user, jwtConfig.getRefreshTokenExpiration());
     }
 
-    private String generateToken(UserDto user, int tokenExpiration) {
-
-        return Jwts.builder()
+    private Jwt generateToken(UserDto user, long tokenExpiration) {
+        var claims = Jwts.claims()
                 // set subject part of the jwt payload
                 .subject(user.getId().toString())
 
                 // set claims for the jwt payload
-                .claims(Map.of(
-                        "email", user.getEmail(),
-                        "name", user.getName(),
-                        "role", user.getRole()))
+                .add("email", user.getEmail())
+                .add("name", user.getName())
+                .add("role", user.getRole())
 
                 // set date of creation of jwt
                 .issuedAt(new Date())
@@ -43,20 +39,17 @@ public class JwtService {
                 // set expiration date of jwt
                 .expiration(new Date(System.currentTimeMillis() + 1000 * tokenExpiration))
 
-                // generate a signature using the hmacSha256 algorithm with the secret key
-                .signWith(jwtConfig.getSecretKey())
+                .build();
 
-                // build the jwt and serialize it to a compact, URL-safe string
-                .compact();
+        return new Jwt(claims, jwtConfig.getSecretKey());
     }
 
-    public boolean validateToken(String token) {
+    public Jwt parseToken(String token) {
         try {
             var claims = getClaims(token);
-            return claims.getExpiration().after(new Date());
-        }
-        catch (JwtException e) {
-            return false;
+            return new Jwt(claims, jwtConfig.getSecretKey());
+        } catch (JwtException e) {
+            return null;
         }
     }
 
@@ -74,9 +67,5 @@ public class JwtService {
 
                         // get the claims from the parsed jwt
                         .getPayload();
-    }
-
-    public Long getUserIdFromToken(String token) {
-        return Long.valueOf(getClaims(token).getSubject());
     }
 }

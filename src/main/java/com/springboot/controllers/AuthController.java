@@ -42,28 +42,29 @@ public class AuthController {
         var userDto = userService.getUserByEmail(request.getEmail());
         var accessToken = jwtService.generateAccessToken(userDto);
         var refreshToken = jwtService.generateRefreshToken(userDto);
-        var cookie = new Cookie("refreshToken", refreshToken);
+        var cookie = new Cookie("refreshToken", refreshToken.toString());
         cookie.setHttpOnly(true);
         cookie.setPath("/auth/refresh");
         cookie.setSecure(true);
         cookie.setMaxAge(jwtConfig.getRefreshTokenExpiration()); // 7 days
         response.addCookie(cookie);
 
-        return ResponseEntity.ok(new JwtResponse(accessToken));
+        return ResponseEntity.ok(new JwtResponse(accessToken.toString()));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<JwtResponse> refreshToken(
             @CookieValue(value = "refreshToken") String refreshToken
     ) {
-        if(!jwtService.validateToken(refreshToken)) {
+        var jwt = jwtService.parseToken(refreshToken);
+        if(jwt == null || jwt.isExpired()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        var userId = jwtService.getUserIdFromToken(refreshToken);
+        var userId = jwt.getUserId();
         var user = userService.getUser(userId);
-        String token = jwtService.generateAccessToken(user);
-        return ResponseEntity.ok(new JwtResponse(token));
+        var token = jwtService.generateAccessToken(user);
+        return ResponseEntity.ok(new JwtResponse(token.toString()));
     }
 
     @GetMapping("/me")
